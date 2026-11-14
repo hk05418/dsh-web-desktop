@@ -81,16 +81,16 @@ class TrayController(QObject):
         self._menu.addSeparator()
         self._act_quit = self._menu.addAction("退出")
         self._act_quit.triggered.connect(self.quit_app)
-        # Platform-aware context menu:
-        # - Windows: setContextMenu() works (the native tray menu triggers Qt actions).
-        # - Linux (this CWM tray): the native context menu is rendered by the system
-        #   but does NOT trigger Qt actions (clicking does nothing). So we handle
-        #   Context activation and show a Qt menu at the cursor instead.
-        import sys
-
-        self._use_native_menu = os.name == "nt"
-        if self._use_native_menu:
-            self._tray.setContextMenu(self._menu)
+        # Context menu on ALL platforms:
+        # - Windows: the native tray menu triggers Qt actions.
+        # - Linux (SNI/StatusNotifierItem): setContextMenu() publishes the menu
+        #   via the `Menu` D-Bus property (com.canonical.dbusmenu). DEs like
+        #   Clarion read that property on right-click and render the menu,
+        #   calling back via dbusmenu `Event(clicked)` to fire the Qt actions.
+        #   Without it the `Menu` property is absent and the DE shows "no menu".
+        # The Context-activation fallback below still covers trays that fire
+        # Context without rendering the native menu.
+        self._tray.setContextMenu(self._menu)
         self._tray.activated.connect(self._on_activated)
         server.state_changed.connect(self._on_state)
         self._on_state(server.state)
@@ -107,7 +107,12 @@ class TrayController(QObject):
     def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
             self.show_window.emit()
-        elif reason == QSystemTrayIcon.ActivationReason.Context and not self._use_native_menu:
-            # Non-native platform: show the Qt menu at the cursor (the system
-            # tray's native menu doesn't fire Qt actions here).
+        elif reason == QSystemTrayIcon.ActivationReason.Trigger:
+            # Left-click (SNI Activate): show the window (common tray UX).
+            # On Clarion, left-click calls Activate because ItemIsMenu is false.
+            self.show_window.emit()
+        elif reason == QSystemTrayIcon.ActivationReason.Context:
+            # Fallback: some trays fire Context without rendering the native
+            # menu. (On SNI DEs like Clarion the native menu is shown and
+            # Context is not fired, so this is a no-op there.)
             self._menu.exec_(QCursor.pos())
