@@ -73,6 +73,9 @@ uv run dsh-desktop
   含 `dsh-desktop.desktop` 应用菜单入口 + `dsh-desktop.png` 鲸鱼图标）
 - `dsh-desktop-macos.zip` — `dsh-desktop.app`
 
+三平台均含鲸鱼应用图标（窗口/托盘/Windows .exe/macOS .app）；图标由
+`scripts/make_icons.py` 从 `dsh-desktop.png` 生成（`.ico`/`.icns`）。
+
 **运行前提**（打包只含桌面端，不含 node/pnpm/DSH，需先完成上文「前置条件」）：
 1. 安装 [Node.js](https://nodejs.org) + `npm i -g pnpm`
 2. 检出并初始化 deepseek-harness：

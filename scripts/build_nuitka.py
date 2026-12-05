@@ -111,6 +111,10 @@ def build_nuitka_args(plat_name: str, args: argparse.Namespace) -> list[str]:
 
     if plat_name == "windows":
         nuitka.append("--windows-console-mode=disable")
+        # 应用图标（.ico，由 scripts/make_icons.py 从 dsh-desktop.png 生成）
+        ico = PROJECT_ROOT / f"{APP_NAME}.ico"
+        if ico.is_file():
+            nuitka.append(f"--windows-icon-from-ico={ico}")
         if args.onefile:
             nuitka.append("--onefile")
     elif plat_name == "macos":
@@ -122,6 +126,10 @@ def build_nuitka_args(plat_name: str, args: argparse.Namespace) -> list[str]:
             f"--macos-target-arch={arch}",
             f"--macos-app-name={APP_NAME}",
         ]
+        # 应用图标（.icns，由 scripts/make_icons.py 从 dsh-desktop.png 生成）
+        icns = PROJECT_ROOT / f"{APP_NAME}.icns"
+        if icns.is_file():
+            nuitka.append(f"--macos-app-icon={icns}")
         # macOS 产物固定为 .app 应用包，--onefile 忽略
         if args.onefile:
             print("提示: macOS 产物固定为 .app 应用包，--onefile 已忽略")

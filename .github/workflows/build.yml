@@ -7,6 +7,31 @@ on:
   workflow_dispatch:
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Cache uv
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+          restore-keys: uv-${{ runner.os }}-
+
+      - name: Install dependencies (locked)
+        run: uv sync --frozen --no-dev
+
+      - name: Run tests
+        run: uv run pytest tests/ -q
+
   build:
     strategy:
       fail-fast: false
@@ -32,6 +57,13 @@ jobs:
       - name: Install uv
         run: pip install uv
 
+      - name: Cache uv
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+          restore-keys: uv-${{ runner.os }}-
+
       - name: Install dependencies (locked)
         run: uv sync --frozen --no-dev
 
@@ -55,7 +87,7 @@ jobs:
           path: dist/dsh-desktop-*
 
   release:
-    needs: build
+    needs: [build, test]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
