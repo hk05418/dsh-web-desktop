@@ -73,6 +73,9 @@ class Config:
     )
     hide_to_tray: bool = True
     zoom: float = 1.0
+    # Global shortcut to show/hide the window (Qt shortcut syntax, e.g.
+    # "Ctrl+Shift+D"). Empty string disables it.
+    global_shortcut: str = "Ctrl+Shift+D"
     # Base64-encoded QMainWindow.saveGeometry(); restored on next launch so the
     # window opens where the user left it.
     window_geometry: str = ""

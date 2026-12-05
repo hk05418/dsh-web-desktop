@@ -5,7 +5,7 @@ import os
 import sys
 from urllib.parse import parse_qs, urlsplit
 
-from PySide6.QtCore import QDir, QLockFile
+from PySide6.QtCore import QDir, QLockFile, Qt
 from PySide6.QtWidgets import QApplication
 
 from .config import Config
@@ -194,6 +194,30 @@ def main() -> int:
     probe = ProbeWorker(server.target)
     window = MainWindow(config, server, probe)
     tray = TrayController(config, server)
+    # Native notifications: alert the user when a task completes (running count
+    # drops), even while the window is hidden in the tray.
+    from PySide6.QtGui import QIcon
+
+    from .config import find_app_icon
+    from .ui.notifier import TaskNotifier
+
+    _icon_path = find_app_icon()
+    _notifier = TaskNotifier(
+        tray.tray_icon, QIcon(str(_icon_path)) if _icon_path else None
+    )
+    probe.status.connect(_notifier.on_probe_status)
+    # Global shortcut to show/hide the window (works even when the window is
+    # hidden in the tray). Configurable; empty string disables it.
+    _shortcut = None
+    if config.global_shortcut:
+        from PySide6.QtGui import QKeySequence, QShortcut
+
+        _shortcut = QShortcut(QKeySequence(config.global_shortcut), _app)
+        _shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        _shortcut.activated.connect(
+            lambda: (window.hide() if window.isVisible()
+                     else (window.show(), window.raise_(), window.activateWindow()))
+        )
     # Console visibility when launched from a terminal (log window shows the
     # same lines; probe status is shown in the status bar, not printed).
     server.log_line.connect(lambda line: print(f"[log] {line}", flush=True))

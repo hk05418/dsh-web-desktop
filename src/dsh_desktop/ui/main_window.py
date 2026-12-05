@@ -4,6 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QIcon
 from PySide6.QtWidgets import (
+    QDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -199,6 +200,9 @@ class MainWindow(QMainWindow):
         act_config = QAction("打开配置文件(&C)…", self)
         act_config.triggered.connect(self._open_config)
         m_help.addAction(act_config)
+        act_settings = QAction("设置(&S)…", self)
+        act_settings.triggered.connect(self._open_settings)
+        m_help.addAction(act_settings)
         m_help.addSeparator()
         act_updates = QAction("检查更新(&U)", self)
         act_updates.triggered.connect(self._check_updates)
@@ -239,6 +243,17 @@ class MainWindow(QMainWindow):
             "Ctrl+-    缩小\n"
             "F11       全屏",
         )
+
+    def _open_settings(self) -> None:
+        """Open the native settings dialog."""
+        from .settings_dialog import SettingsDialog
+
+        dialog = SettingsDialog(self._config, self)
+        if dialog.exec() == QDialog.Accepted:
+            # Some changes (global shortcut, GPU, auto-start) take effect on
+            # next launch; zoom/editor apply immediately.
+            self._view.setZoomFactor(self._config.zoom)
+            self._update_zoom_label()
 
     def _open_in_browser(self) -> None:
         """Open the current server URL in the system's default browser."""

@@ -59,7 +59,8 @@ uv run dsh-desktop
 | `auto_restart_on_crash` | 服务器崩溃自动重启 |
 | `disable_gpu` | 强制 CPU 渲染（Linux 默认 true，Windows 默认 false） |
 | `hide_to_tray` | 关窗缩到托盘 |
-| `zoom` | webview 初始缩放 |
+| `zoom` | webview 初始缩放（也可在应用内「帮助 → 设置」改，自动保存） |
+| `global_shortcut` | 全局快捷键显示/隐藏窗口（如 `Ctrl+Shift+D`，空=禁用） |
 | `editor` | 打开配置文件用的编辑器（如 emacs/code），空=系统默认 |
 | `attach_line` | attach 模式：粘贴 `dsh web: http://.../?token=...` 行 |
 

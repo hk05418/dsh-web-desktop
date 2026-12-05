@@ -107,6 +107,11 @@ class TrayController(QObject):
     def available(self) -> bool:
         return self._available
 
+    @property
+    def tray_icon(self) -> QSystemTrayIcon:
+        """The underlying QSystemTrayIcon (for notifications, etc.)."""
+        return self._tray
+
     def _on_state(self, state: str) -> None:
         color = _STATE_COLORS.get(state, "#8a8f98")
         self._tray.setIcon(_dot_icon(color, self._base))
