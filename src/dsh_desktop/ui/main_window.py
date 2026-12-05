@@ -20,6 +20,7 @@ from ..config import Config, find_app_icon
 from ..probe.worker import ProbeWorker
 from ..server.capture import ReadyInfo
 from ..server.manager import ServerManager, ServerState
+from .clipboard_bridge import ClipboardBridge
 from .log_window import LogWindow
 from .web_page import DshWebPage
 
@@ -64,6 +65,9 @@ class MainWindow(QMainWindow):
         self._view.setPage(DshWebPage(QWebEngineProfile.defaultProfile(), self))
         self._view.setZoomFactor(config.zoom)
         self._view.page().loadFinished.connect(self._on_load_finished)
+        # QtWebEngine's clipboard APIs are unreliable; give the page a direct
+        # path to the native Qt clipboard (code-block copy buttons).
+        self._clipboard_bridge = ClipboardBridge(self._view.page(), self)
 
         # Stacked central widget: page 0 = webview, page 1 = restart placeholder.
         # QWebEngineView is a native surface, so a Qt widget cannot be layered on
@@ -454,6 +458,7 @@ class MainWindow(QMainWindow):
             event.ignore()
 
     def _really_quit(self) -> None:
+        self._clipboard_bridge.stop()
         if self._server.state in (ServerState.READY, ServerState.STARTING, ServerState.CRASHED):
             answer = QMessageBox.question(
                 self,
