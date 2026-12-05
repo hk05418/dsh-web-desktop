@@ -52,6 +52,13 @@ class MainWindow(QMainWindow):
         if icon_path is not None:
             self.setWindowIcon(QIcon(str(icon_path)))
         self.resize(1440, 900)
+        # Restore the last window size/position (if any).
+        if config.window_geometry:
+            from PySide6.QtCore import QByteArray
+
+            geo = QByteArray.fromBase64(config.window_geometry.encode("ascii"))
+            if not self.restoreGeometry(geo):
+                pass  # keep the default 1440x900
 
         self._view = QWebEngineView(self)
         self._view.setPage(DshWebPage(QWebEngineProfile.defaultProfile(), self))
@@ -157,6 +164,9 @@ class MainWindow(QMainWindow):
         act_reload.setShortcut("Ctrl+R")
         act_reload.triggered.connect(self._view.reload)
         m_view.addAction(act_reload)
+        act_browser = QAction("用系统浏览器打开(&B)", self)
+        act_browser.triggered.connect(self._open_in_browser)
+        m_view.addAction(act_browser)
         act_repaint = QAction("强制重绘(&R)（白屏时）", self)
         act_repaint.triggered.connect(self.force_repaint)
         m_view.addAction(act_repaint)
@@ -186,6 +196,9 @@ class MainWindow(QMainWindow):
         act_config.triggered.connect(self._open_config)
         m_help.addAction(act_config)
         m_help.addSeparator()
+        act_updates = QAction("检查更新(&U)", self)
+        act_updates.triggered.connect(self._check_updates)
+        m_help.addAction(act_updates)
         act_about = QAction("关于(&A)", self)
         act_about.triggered.connect(self._show_about)
         m_help.addAction(act_about)
@@ -198,6 +211,10 @@ class MainWindow(QMainWindow):
     def _set_zoom(self, factor: float) -> None:
         self._view.setZoomFactor(max(0.5, min(2.0, factor)))
         self._update_zoom_label()
+        # Persist so the zoom survives restarts (force_repaint changes the
+        # factor directly via setZoomFactor, so it is not persisted).
+        self._config.zoom = self._view.zoomFactor()
+        self._config.save()
 
     def _update_zoom_label(self) -> None:
         if hasattr(self, "_zoom_label"):
@@ -218,6 +235,16 @@ class MainWindow(QMainWindow):
             "Ctrl+-    缩小\n"
             "F11       全屏",
         )
+
+    def _open_in_browser(self) -> None:
+        """Open the current server URL in the system's default browser."""
+        info = self._server.ready_info
+        if info is None:
+            QMessageBox.information(
+                self, "用系统浏览器打开", "服务器尚未就绪，没有可打开的地址。"
+            )
+            return
+        QDesktopServices.openUrl(QUrl(info.url))
 
     def _open_in_editor(self, path: Path) -> None:
         """Open a file in the configured editor, or the system default.
@@ -337,6 +364,33 @@ class MainWindow(QMainWindow):
             "内嵌完整 DeepSeek Harness Web GUI。\n",
         )
 
+    def _check_updates(self) -> None:
+        """Query the latest GitHub Release on a background thread."""
+        from ..updater import UpdateChecker
+
+        if getattr(self, "_update_worker", None) is not None and self._update_worker.isRunning():
+            return  # already checking
+        self._update_worker = UpdateChecker(self)
+        self._update_worker.result.connect(self._on_update_result)
+        self._update_worker.start()
+
+    def _on_update_result(self, tag: str | None, error: str | None) -> None:
+        from .. import __version__
+        from ..updater import RELEASE_PAGE, is_newer
+
+        if error is not None:
+            QMessageBox.warning(self, "检查更新", f"无法获取最新版本信息：\n{error}")
+            return
+        if is_newer(tag, __version__):
+            box = QMessageBox(self)
+            box.setWindowTitle("发现新版本")
+            box.setText(f"当前版本 {__version__}，最新版本 {tag}。\n\n是否打开下载页面？")
+            box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            if box.exec() == QMessageBox.StandardButton.Yes:
+                QDesktopServices.openUrl(QUrl(RELEASE_PAGE))
+        else:
+            QMessageBox.information(self, "检查更新", f"已是最新版本（{__version__}）。")
+
     # -- state hooks ---------------------------------------------------------------
     def _on_server_state(self, state: str) -> None:
         self._dot.setStyleSheet(f"color: {_DOT_COLORS.get(state, '#8a8f98')}; font-size: 14px;")
@@ -369,6 +423,12 @@ class MainWindow(QMainWindow):
 
     # -- window lifecycle ---------------------------------------------------------
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt signature
+        # Persist window geometry (both the hide-to-tray and quit paths go
+        # through here) so the next launch restores size/position.
+        self._config.window_geometry = (
+            self.saveGeometry().toBase64().data().decode("ascii")
+        )
+        self._config.save()
         # Without a system tray, hiding would orphan the app (no way to get the
         # window back), so closing means real quit.
         if not self._config.hide_to_tray or not QSystemTrayIcon.isSystemTrayAvailable():

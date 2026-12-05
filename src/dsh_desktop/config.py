@@ -73,6 +73,9 @@ class Config:
     )
     hide_to_tray: bool = True
     zoom: float = 1.0
+    # Base64-encoded QMainWindow.saveGeometry(); restored on next launch so the
+    # window opens where the user left it.
+    window_geometry: str = ""
     # Editor used to open config files (e.g. "emacs", "code", "vim"). Empty =
     # fall back to the system default (QDesktopServices.openUrl), which may show
     # an "Open With…" dialog if no default app is associated with the file type.
