@@ -206,18 +206,38 @@ def main() -> int:
         tray.tray_icon, QIcon(str(_icon_path)) if _icon_path else None
     )
     probe.status.connect(_notifier.on_probe_status)
-    # Global shortcut to show/hide the window (works even when the window is
-    # hidden in the tray). Configurable; empty string disables it.
+    # Global shortcut to show/hide the window. On X11 this is a true
+    # system-wide grab (XGrabKey), so it works even after the window is hidden
+    # and the app loses focus. If the grab fails (combo owned by the WM, no
+    # X11, non-Linux) it falls back to an app-level shortcut.
+    def _toggle_window() -> None:
+        if window.isVisible():
+            window.hide()
+        else:
+            window.show()
+            window.raise_()
+            window.activateWindow()
+
     _shortcut = None
     if config.global_shortcut:
-        from PySide6.QtGui import QKeySequence, QShortcut
+        from .ui.global_shortcut import GlobalShortcut
 
-        _shortcut = QShortcut(QKeySequence(config.global_shortcut), _app)
-        _shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
-        _shortcut.activated.connect(
-            lambda: (window.hide() if window.isVisible()
-                     else (window.show(), window.raise_(), window.activateWindow()))
-        )
+        _shortcut = GlobalShortcut(config.global_shortcut, _app)
+        if _shortcut.start():
+            _shortcut.triggered.connect(_toggle_window)
+            print(f"[shortcut] 全局快捷键 {config.global_shortcut} 已注册（系统级）", flush=True)
+        else:
+            # Fallback: app-level shortcut (only fires while the app has focus).
+            from PySide6.QtGui import QKeySequence, QShortcut
+
+            print(
+                f"[shortcut] 全局快捷键 {config.global_shortcut} 注册失败"
+                "（可能被窗口管理器占用或非 X11 环境），回退为应用内快捷键",
+                flush=True,
+            )
+            _shortcut = QShortcut(QKeySequence(config.global_shortcut), _app)
+            _shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
+            _shortcut.activated.connect(_toggle_window)
     # Console visibility when launched from a terminal (log window shows the
     # same lines; probe status is shown in the status bar, not printed).
     server.log_line.connect(lambda line: print(f"[log] {line}", flush=True))
@@ -240,6 +260,8 @@ def main() -> int:
     rc = _app.exec()
     probe.request_stop()
     probe.wait(3_000)
+    if _shortcut is not None and hasattr(_shortcut, "stop"):
+        _shortcut.stop()  # release the X11 key grab
     server.shutdown()
     _lock.unlock()
     return rc

@@ -11,6 +11,8 @@ dependencies = [
     "PySide6>=6.8",
     "httpx>=0.27",
     "websocket-client>=1.8",
+    # X11 global shortcuts (XGrabKey); pure Python, only used on Linux/X11.
+    "python-xlib>=0.15",
 ]
 
 [dependency-groups]

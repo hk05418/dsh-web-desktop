@@ -60,7 +60,7 @@ uv run dsh-desktop
 | `disable_gpu` | 强制 CPU 渲染（Linux 默认 true，Windows 默认 false） |
 | `hide_to_tray` | 关窗缩到托盘 |
 | `zoom` | webview 初始缩放（也可在应用内「帮助 → 设置」改，自动保存） |
-| `global_shortcut` | 全局快捷键显示/隐藏窗口（如 `Ctrl+Shift+D`，空=禁用） |
+| `global_shortcut` | 全局快捷键显示/隐藏窗口（如 `Ctrl+Shift+D`，空=禁用）。Linux/X11 下是**系统级**抓取（XGrabKey，窗口隐藏后也能唤出）；若组合键被窗口管理器占用则自动回退为应用内快捷键（启动日志会提示） |
 | `editor` | 打开配置文件用的编辑器（如 emacs/code），空=系统默认 |
 | `attach_line` | attach 模式：粘贴 `dsh web: http://.../?token=...` 行 |
 
