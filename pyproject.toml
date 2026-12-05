@@ -1,6 +1,6 @@
 [project]
 name = "dsh-desktop"
-version = "0.1.0"
+version = "0.1.1"
 description = "PySide6 desktop client for DeepSeek Harness: manages the dsh web server and embeds its full web GUI"
 readme = "README.md"
 authors = [

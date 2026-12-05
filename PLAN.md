@@ -151,8 +151,9 @@ dsh-desktop = "dsh_desktop.__main__:main"
 ```
 
 - 开发运行：`uv run dsh-desktop`（仓库已在 `~/deepseek-harness` 且 web dist 已构建）。
-- 打包（M4，可选）：PyInstaller 6.x + PySide6 QtWebEngine 支持成熟但产物
-  150–300MB；自用阶段不必打。
+- 打包（已完成，见 §6.4）：Nuitka 三平台（Windows onedir / Linux 目录包 /
+  macOS .app），`scripts/build_nuitka.py` + GitHub Actions 矩阵构建，推 tag
+  自动发 Release（产物 150–180MB，macOS 因 .app 自包含约 1.5GB）。
 
 ## 5. 里程碑
 

@@ -53,6 +53,17 @@ class ServerManager(QObject):
         self._stop_timer = QTimer(self)
         self._stop_timer.setSingleShot(True)
         self._stop_timer.timeout.connect(self._enforce_stop)
+        # Cancellable startup-timeout timer (member, not singleShot: a stale
+        # one-shot from a previous start() could fire during a NEW starting
+        # phase and kill the new process). start() restarts it on each launch.
+        self._startup_timer = QTimer(self)
+        self._startup_timer.setSingleShot(True)
+        self._startup_timer.timeout.connect(self._on_startup_timeout)
+        # Cancellable auto-restart timer. stop() cancels it so a manual stop
+        # during the backoff window cannot be overridden by a pending restart.
+        self._restart_timer = QTimer(self)
+        self._restart_timer.setSingleShot(True)
+        self._restart_timer.timeout.connect(self.start)
 
     # -- state ---------------------------------------------------------------
     @property
@@ -87,9 +98,11 @@ class ServerManager(QObject):
         self._pending_restart = False
         self._ready_seen = False
         self._line_buffer = ""
-        # Cancel any pending stop-grace kill from a previous stop/restart so it
-        # cannot kill the new process we are about to launch.
+        # Cancel any pending stop-grace kill / startup timeout / auto-restart
+        # from previous cycles so none of them can act on the new process.
         self._stop_timer.stop()
+        self._startup_timer.stop()
+        self._restart_timer.stop()
         self._set_state(ServerState.STARTING)
         self._emit_log(f"$ {' '.join(self._command())}   (cwd={self._config.repo_dir})")
         self._proc.setWorkingDirectory(self._config.repo_dir)
@@ -99,12 +112,16 @@ class ServerManager(QObject):
         if not self._proc.waitForStarted(5_000):
             self._fail("无法启动服务器进程（pnpm 不在 PATH 中？）")
             return
-        QTimer.singleShot(STARTUP_TIMEOUT_MS, self._on_startup_timeout)
+        self._startup_timer.start(STARTUP_TIMEOUT_MS)
 
     def stop(self) -> None:
         if self._state in (ServerState.STOPPED, ServerState.FAILED):
             self._set_state(ServerState.STOPPED)
             return
+        # Cancel a pending auto-restart so it cannot relaunch the server after
+        # this manual stop (the backoff window is up to 30s).
+        self._restart_timer.stop()
+        self._startup_timer.stop()
         self._intentional_stop = True
         self._emit_log("$ stopping server (SIGTERM)")
         if not self._proc.terminate():
@@ -215,7 +232,7 @@ class ServerManager(QObject):
         delay = self._backoff_ms or 1_000
         self._backoff_ms = min(delay * 2, MAX_BACKOFF_MS)
         self._emit_log(f"... auto-restart in {delay // 1_000}s")
-        QTimer.singleShot(delay, self.start)
+        self._restart_timer.start(delay)
 
     def _enforce_stop(self) -> None:
         if self._state in (ServerState.STARTING, ServerState.READY, ServerState.CRASHED):

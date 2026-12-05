@@ -58,6 +58,7 @@ class TrayController(QObject):
     def __init__(self, config: Config, server: ServerManager,
                  parent: QObject | None = None) -> None:
         super().__init__(parent)
+        self._available = QSystemTrayIcon.isSystemTrayAvailable()
         self._tray = QSystemTrayIcon(self)
         self._tray.setToolTip("dsh-desktop")
         # Base icon (whale logo) for the tray; None falls back to a plain dot.
@@ -94,7 +95,17 @@ class TrayController(QObject):
         self._tray.activated.connect(self._on_activated)
         server.state_changed.connect(self._on_state)
         self._on_state(server.state)
-        self._tray.show()
+        if self._available:
+            self._tray.show()
+        else:
+            # No system tray (some minimal Linux DEs): the icon would be
+            # invisible and the app could be orphaned by closing the window.
+            # MainWindow.closeEvent checks availability and quits for real.
+            server.log_line.emit("警告：系统托盘不可用，关闭窗口将直接退出应用")
+
+    @property
+    def available(self) -> bool:
+        return self._available
 
     def _on_state(self, state: str) -> None:
         color = _STATE_COLORS.get(state, "#8a8f98")

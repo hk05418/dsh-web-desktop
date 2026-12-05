@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QStackedWidget,
     QStatusBar,
+    QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
 )
@@ -234,9 +235,9 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _open_config(self) -> None:
-        from pathlib import Path
+        from ..config import CONFIG_PATH
 
-        path = Path.home() / ".config" / "dsh_desktop" / "config.json"
+        path = CONFIG_PATH
         if not path.exists():
             QMessageBox.information(
                 self,
@@ -326,10 +327,12 @@ class MainWindow(QMainWindow):
         self._log_window.activateWindow()
 
     def _show_about(self) -> None:
+        from .. import __version__
+
         QMessageBox.about(
             self,
             "关于 dsh-desktop",
-            "dsh-desktop 0.1.0\n\n"
+            f"dsh-desktop {__version__}\n\n"
             "PySide6 桌面管理端：托管 dsh web 服务器进程，\n"
             "内嵌完整 DeepSeek Harness Web GUI。\n",
         )
@@ -366,7 +369,9 @@ class MainWindow(QMainWindow):
 
     # -- window lifecycle ---------------------------------------------------------
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt signature
-        if not self._config.hide_to_tray:
+        # Without a system tray, hiding would orphan the app (no way to get the
+        # window back), so closing means real quit.
+        if not self._config.hide_to_tray or not QSystemTrayIcon.isSystemTrayAvailable():
             self._really_quit()
             event.accept()
             return

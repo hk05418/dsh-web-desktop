@@ -26,3 +26,6 @@ zoom_test.png
 # Local notes / secrets (never commit tokens or machine-specific notes)
 *.local.md
 .env
+
+# Emacs desktop save file (created when Emacs opens files in this dir)
+.emacs.desktop

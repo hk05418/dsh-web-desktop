@@ -6,6 +6,7 @@ import os
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import get_origin, get_type_hints
 
 if os.name == "nt":
     # Windows: %APPDATA%\dsh_desktop (per-user Roaming config).
@@ -84,10 +85,44 @@ class Config:
     def load(cls) -> "Config":
         try:
             raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-        except (FileNotFoundError, json.JSONDecodeError):
+        except FileNotFoundError:
+            return cls()
+        except (json.JSONDecodeError, OSError) as e:
+            print(f"[config] 配置文件读取失败（{e}），使用默认值", flush=True)
+            return cls()
+        if not isinstance(raw, dict):
+            print("[config] 配置文件应为 JSON 对象，使用默认值", flush=True)
             return cls()
         known = set(cls.__dataclass_fields__)
-        return cls(**{k: v for k, v in raw.items() if k in known})
+        kwargs = {k: v for k, v in raw.items() if k in known}
+        try:
+            # Dataclasses don't validate types; a wrong type (e.g. "port": "abc")
+            # would slip through and break the server command later. Check each
+            # field against its annotation.
+            hints = get_type_hints(cls)
+            for k, v in kwargs.items():
+                expected = hints[k]
+                origin = get_origin(expected) or expected
+                if expected is bool:
+                    ok = isinstance(v, bool)
+                elif origin is int:
+                    ok = isinstance(v, int) and not isinstance(v, bool)
+                elif origin is float:
+                    ok = isinstance(v, (int, float)) and not isinstance(v, bool)
+                elif origin is str:
+                    ok = isinstance(v, str)
+                elif origin is list:
+                    ok = isinstance(v, list)
+                else:
+                    ok = True
+                if not ok:
+                    raise TypeError(
+                        f"{k} 应为 {origin.__name__}，实际为 {type(v).__name__}"
+                    )
+            return cls(**kwargs)
+        except (TypeError, ValueError) as e:
+            print(f"[config] 配置文件字段无效（{e}），使用默认值", flush=True)
+            return cls()
 
     def save(self) -> None:
         CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
