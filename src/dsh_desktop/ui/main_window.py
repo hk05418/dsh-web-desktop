@@ -459,16 +459,9 @@ class MainWindow(QMainWindow):
         event.ignore()
 
     def _really_quit(self) -> None:
+        # Quit immediately: stop the server (done in main() after the event
+        # loop ends) and exit. No confirmation — the user chose to exit.
         self._clipboard_bridge.stop()
-        if self._server.state in (ServerState.READY, ServerState.STARTING, ServerState.CRASHED):
-            answer = QMessageBox.question(
-                self,
-                "退出 dsh-desktop",
-                "服务器仍在运行，退出将停止 dsh web。\n"
-                "正在运行的任务将会中断，确定退出？",
-            )
-            if answer != QMessageBox.StandardButton.Yes:
-                return
         from ..app import quit_app  # local import: app owns the QApplication
 
         quit_app()
