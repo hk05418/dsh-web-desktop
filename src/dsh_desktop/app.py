@@ -184,6 +184,13 @@ def main() -> int:
 
     attach = _parse_attach(config.attach_line) if config.attach_line else None
 
+    # Onboarding (first run): welcome + pick the DSH checkout. Skipped in
+    # attach mode and after the first run (onboarding_done).
+    if attach is None and not config.onboarding_done:
+        from .ui.onboarding import show_onboarding
+
+        show_onboarding(config)
+
     # First-launch / invalid-dir detection: ensure repo_dir is a valid DSH
     # checkout (prompt to pick). Skipped in attach mode (external server).
     if attach is None and not _ensure_repo_dir(config):

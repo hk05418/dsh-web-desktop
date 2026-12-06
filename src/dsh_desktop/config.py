@@ -86,6 +86,8 @@ class Config:
     # Attach mode: paste the whole `dsh web: http://.../?token=...` line (or a
     # plain URL carrying ?token=) to attach to an externally started server.
     attach_line: str = ""
+    # Set True after the first-run onboarding completes (suppresses the welcome).
+    onboarding_done: bool = False
 
     @classmethod
     def load(cls) -> "Config":
