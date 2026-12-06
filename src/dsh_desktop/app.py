@@ -200,7 +200,7 @@ def main() -> int:
     server = ServerManager(config)
     probe = ProbeWorker(server.target)
     window = MainWindow(config, server, probe)
-    tray = TrayController(config, server, probe)
+    tray = TrayController(config, server)
     # Native notifications: alert the user when a task completes (running count
     # drops), even while the window is hidden in the tray.
     from PySide6.QtGui import QIcon
