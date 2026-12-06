@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QColor, QCursor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QColor, QCursor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from ..config import Config, find_app_icon
@@ -72,11 +72,11 @@ class TrayController(QObject):
         # Use explicit .triggered.connect() instead.
         self._act_show = self._menu.addAction("显示窗口")
         self._act_show.triggered.connect(self.show_window)
-        self._menu.addSeparator()
-        # Sessions submenu: live list of sessions (title + running dot), updated
-        # by the probe. Clicking a session restores the window.
-        self._sessions_menu = QMenu("会话")
-        self._menu.addMenu(self._sessions_menu)
+        # Sessions are inserted directly in the main menu (NOT a submenu) between
+        # this marker separator and the server actions. Some SNI trays (e.g. CWM)
+        # do not support submenus, so a submenu's items would be unclickable.
+        self._sessions_sep = self._menu.addSeparator()
+        self._session_actions: list = []
         self._act_start = self._menu.addAction("启动服务器")
         self._act_start.triggered.connect(self.start_server)
         self._act_stop = self._menu.addAction("停止服务器")
@@ -127,19 +127,29 @@ class TrayController(QObject):
         self._act_stop.setEnabled(running or state in (ServerState.CRASHED, ServerState.FAILED))
 
     def _on_sessions(self, sessions: list[dict]) -> None:
-        """Rebuild the sessions submenu from the probe's session list."""
-        self._sessions_menu.clear()
+        """Insert session items directly into the main menu (no submenu).
+
+        Some SNI trays (e.g. CWM) do not support submenus, so a submenu's items
+        would be unclickable. We insert the top sessions between the marker
+        separator and the server actions instead.
+        """
+        # Remove the previous session actions.
+        for act in self._session_actions:
+            self._menu.removeAction(act)
+        self._session_actions = []
+
         if not sessions:
-            empty = self._sessions_menu.addAction("（无会话）")
-            empty.setEnabled(False)
             return
-        # Cap the list to keep the menu usable; most-recent first (probe order).
-        for s in sessions[:20]:
+
+        # Insert the top 5 sessions (most-recent first) after the marker separator.
+        for s in sessions[:5]:
             title = s.get("title", "会话")
             label = f"● {title}" if s.get("running") else f"  {title}"
-            act = self._sessions_menu.addAction(label)
+            act = QAction(label, self._menu)
             act.setToolTip("运行中" if s.get("running") else "空闲")
             act.triggered.connect(self.show_window)
+            self._menu.insertAction(self._act_start, act)
+            self._session_actions.append(act)
 
     def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
