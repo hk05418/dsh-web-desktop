@@ -233,17 +233,19 @@ def post_build(plat: dict, args: argparse.Namespace) -> Path:
                 tf.add(src, arcname=APP_NAME)
         else:
             # onedir：把目录包重命名为 dsh-desktop/ 再打 tar.gz
+            # 先把图标拷进 src（main.dist），这样直接跑 main.dist 也有托盘图标，
+            # 且 copytree 到 stage 时一并带上（tar.gz 也含图标）。
+            icon_file = PROJECT_ROOT / f"{APP_NAME}.png"
+            if icon_file.is_file():
+                shutil.copy2(icon_file, src / icon_file.name)
             stage = DIST / APP_NAME
             if stage.exists():
                 shutil.rmtree(stage)
             shutil.copytree(src, stage)
-            # 附带 .desktop 文件（应用菜单入口）+ 图标
+            # 附带 .desktop 文件（应用菜单入口）
             desktop_file = PROJECT_ROOT / f"{APP_NAME}.desktop"
             if desktop_file.is_file():
                 shutil.copy2(desktop_file, stage / desktop_file.name)
-            icon_file = PROJECT_ROOT / f"{APP_NAME}.png"
-            if icon_file.is_file():
-                shutil.copy2(icon_file, stage / icon_file.name)
             with tarfile.open(out_path, "w:gz") as tf:
                 tf.add(stage, arcname=APP_NAME)
             shutil.rmtree(stage)
