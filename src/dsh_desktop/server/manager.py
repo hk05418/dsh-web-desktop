@@ -8,7 +8,7 @@ from collections import deque
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
 
 from ..config import Config
-from .capture import ReadyInfo, mask_tokens, parse_ready_line
+from .capture import ReadyInfo, parse_ready_line
 
 STARTUP_TIMEOUT_MS = 60_000
 STOP_GRACE_MS = 5_000
@@ -191,7 +191,12 @@ class ServerManager(QObject):
 
     def _handle_line(self, line: str) -> None:
         ready = parse_ready_line(line)
-        self._emit_log(mask_tokens(line))
+        # Log the line verbatim (token included, NOT masked) so the user can
+        # copy the full `dsh web: http://127.0.0.1:PORT/?token=*** URL from the
+        # log window and open it in a browser. The token is a per-process
+        # launch credential for the local loopback server only (127.0.0.1), so
+        # exposing it in the local log is acceptable.
+        self._emit_log(line)
         if ready is not None and not self._ready_seen:
             self._ready_seen = True
             self._ready_info = ready
