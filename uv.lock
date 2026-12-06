@@ -39,6 +39,7 @@ version = "0.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
+    { name = "nuitka" },
     { name = "pyside6" },
     { name = "python-xlib" },
     { name = "websocket-client" },
@@ -53,6 +54,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
+    { name = "nuitka", specifier = ">=4.4.1" },
     { name = "pyside6", specifier = ">=6.8" },
     { name = "python-xlib", specifier = ">=0.15" },
     { name = "websocket-client", specifier = ">=1.8" },
@@ -118,6 +120,12 @@ sdist = { url = "https://files.pythonhosted.org/packages/01/e1/2069291243c926a2f
 wheels = [
     { url = "https://files.pythonhosted.org/packages/56/43/4ca9e49d27a1fcf6bece6f6aec0ea46bb9112489b93d4b688fb415457bdb/iniconfig-2.3.1-py3-none-any.whl", hash = "sha256:9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7", size = 7552, upload-time = "2026-10-06T22:48:36.959Z" },
 ]
+
+[[package]]
+name = "nuitka"
+version = "4.4.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/38/52/f88a5b22183c26483ea6853971531e2576794a889aa6283faf4c75f89b33/nuitka-4.4.1.tar.gz", hash = "sha256:217fe3dcf4c9a7a946286c48a3e539517674298af8d42975b47576b3adedbf17", size = 4948510, upload-time = "2026-12-01T12:32:11.847Z" }
 
 [[package]]
 name = "packaging"

@@ -1,8 +1,9 @@
 """Native notifications for task completion.
 
-The probe already polls ``session/list`` and reports the running-session count.
-When that count *decreases*, at least one task finished — we surface a native
-notification so the user is alerted even while the window is hidden in the tray.
+The probe reports the per-session running state. When a session that was
+running stops running, its task finished — we surface a native notification
+with the session's title, so the user is alerted even while the window is
+hidden in the tray.
 
 Uses ``QSystemTrayIcon.showMessage`` (reliable across platforms and tray
 implementations). ``QNotification`` (Qt 6.4+) is not available in this PySide6
@@ -18,24 +19,35 @@ NOTIFY_MS = 5_000
 
 
 class TaskNotifier:
-    """Watches the probe's running count and notifies on task completion."""
+    """Watches per-session running state and notifies when a task completes."""
 
     def __init__(self, tray: QSystemTrayIcon, icon: QIcon | None = None) -> None:
         self._tray = tray
         self._icon = icon
-        self._last_running: int | None = None
+        # id -> title of sessions currently running (the baseline for diffing).
+        self._running: dict[str, str] = {}
+        self._has_baseline = False
 
-    def on_probe_status(self, phase: str, total: int, running: int, message: str) -> None:
-        """Feed each probe status update; notifies when the running count drops."""
+    def on_status(self, phase: str, total: int, running: int, message: str) -> None:
+        """Reset the baseline when the server is not ready (avoids false notifies
+        after a restart, which resets the running set)."""
         if phase != "ok":
-            # Server not ready / auth / error: reset the baseline so a restart
-            # (which resets the running count) does not trigger a false notify.
-            self._last_running = None
-            return
-        if self._last_running is not None and running < self._last_running:
-            completed = self._last_running - running
-            self._notify(f"{completed} 个任务完成")
-        self._last_running = running
+            self._running = {}
+            self._has_baseline = False
+
+    def on_sessions(self, sessions: list[dict]) -> None:
+        """Diff the running set against the baseline; notify on completions."""
+        current = {
+            s["id"]: s["title"] for s in sessions if s.get("running") and s.get("id")
+        }
+        if self._has_baseline:
+            completed = [
+                title for sid, title in self._running.items() if sid not in current
+            ]
+            for title in completed:
+                self._notify(f"会话「{title}」已完成")
+        self._running = current
+        self._has_baseline = True
 
     def _notify(self, message: str) -> None:
         # showMessage overloads: (title, message, icon, ms) or (title, message).

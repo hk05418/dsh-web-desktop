@@ -193,7 +193,7 @@ def main() -> int:
     server = ServerManager(config)
     probe = ProbeWorker(server.target)
     window = MainWindow(config, server, probe)
-    tray = TrayController(config, server)
+    tray = TrayController(config, server, probe)
     # Native notifications: alert the user when a task completes (running count
     # drops), even while the window is hidden in the tray.
     from PySide6.QtGui import QIcon
@@ -205,7 +205,8 @@ def main() -> int:
     _notifier = TaskNotifier(
         tray.tray_icon, QIcon(str(_icon_path)) if _icon_path else None
     )
-    probe.status.connect(_notifier.on_probe_status)
+    probe.status.connect(_notifier.on_status)
+    probe.sessions.connect(_notifier.on_sessions)
     # Global shortcut to show/hide the window. On X11 this is a true
     # system-wide grab (XGrabKey), so it works even after the window is hidden
     # and the app loses focus. If the grab fails (combo owned by the WM, no

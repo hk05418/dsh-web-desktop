@@ -7,6 +7,7 @@ browser peer.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
 
@@ -16,11 +17,32 @@ from .rpc import call
 POLL_INTERVAL_S = 10.0
 
 
+def _session_title(item: dict) -> str:
+    """Best-effort human title for a session item.
+
+    Prefers the ``title`` projection, then the cwd basename, then a short id.
+    """
+    projections = item.get("projections") or {}
+    values = projections.get("values") or {}
+    title = values.get("title")
+    if isinstance(title, str) and title.strip():
+        return title.strip()
+    cwd = item.get("cwd")
+    if isinstance(cwd, str) and cwd.strip():
+        name = Path(cwd.rstrip("/")).name
+        if name:
+            return name
+    sid = item.get("sessionId") or ""
+    return (sid[:8] + "…") if len(sid) > 8 else (sid or "会话")
+
+
 class ProbeWorker(QThread):
-    """Polls session.list every few seconds and reports (phase, total, running, message)."""
+    """Polls session.list every few seconds and reports status + session details."""
 
     #: phase in {"down", "auth", "ok", "error"}; running = sessions with a live Agent
     status = Signal(str, int, int, str)
+    #: list of {"id": str, "title": str, "running": bool}, most-recent first
+    sessions = Signal(object)
 
     def __init__(self, get_target, parent: QThread | None = None) -> None:
         """``get_target()`` returns the current (base, token) tuple or None."""
@@ -41,6 +63,7 @@ class ProbeWorker(QThread):
                 cookie = ""
                 cookie_base = None
                 self.status.emit("down", 0, 0, "服务器未就绪")
+                self.sessions.emit([])
                 self._sleep(2.0)
                 continue
             base, token = target
@@ -63,9 +86,20 @@ class ProbeWorker(QThread):
                     1 for it in items if isinstance(it, dict) and it.get("running")
                 )
                 self.status.emit("ok", len(items), running, "")
+                session_list = [
+                    {
+                        "id": str(it.get("sessionId", "")),
+                        "title": _session_title(it),
+                        "running": bool(it.get("running")),
+                    }
+                    for it in items
+                    if isinstance(it, dict)
+                ]
+                self.sessions.emit(session_list)
             except ProbeError as e:
                 cookie = ""  # force re-exchange next round
                 self.status.emit("error", 0, 0, str(e))
+                self.sessions.emit([])
             self._sleep(POLL_INTERVAL_S)
 
     def _sleep(self, seconds: float) -> None:

@@ -55,7 +55,7 @@ class TrayController(QObject):
     open_log = Signal()
     quit_app = Signal()
 
-    def __init__(self, config: Config, server: ServerManager,
+    def __init__(self, config: Config, server: ServerManager, probe=None,
                  parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._available = QSystemTrayIcon.isSystemTrayAvailable()
@@ -73,6 +73,10 @@ class TrayController(QObject):
         self._act_show = self._menu.addAction("显示窗口")
         self._act_show.triggered.connect(self.show_window)
         self._menu.addSeparator()
+        # Sessions submenu: live list of sessions (title + running dot), updated
+        # by the probe. Clicking a session restores the window.
+        self._sessions_menu = QMenu("会话")
+        self._menu.addMenu(self._sessions_menu)
         self._act_start = self._menu.addAction("启动服务器")
         self._act_start.triggered.connect(self.start_server)
         self._act_stop = self._menu.addAction("停止服务器")
@@ -95,6 +99,8 @@ class TrayController(QObject):
         self._tray.activated.connect(self._on_activated)
         server.state_changed.connect(self._on_state)
         self._on_state(server.state)
+        if probe is not None:
+            probe.sessions.connect(self._on_sessions)
         if self._available:
             self._tray.show()
         else:
@@ -119,6 +125,21 @@ class TrayController(QObject):
         running = state in (ServerState.READY, ServerState.STARTING)
         self._act_start.setEnabled(not running)
         self._act_stop.setEnabled(running or state in (ServerState.CRASHED, ServerState.FAILED))
+
+    def _on_sessions(self, sessions: list[dict]) -> None:
+        """Rebuild the sessions submenu from the probe's session list."""
+        self._sessions_menu.clear()
+        if not sessions:
+            empty = self._sessions_menu.addAction("（无会话）")
+            empty.setEnabled(False)
+            return
+        # Cap the list to keep the menu usable; most-recent first (probe order).
+        for s in sessions[:20]:
+            title = s.get("title", "会话")
+            label = f"● {title}" if s.get("running") else f"  {title}"
+            act = self._sessions_menu.addAction(label)
+            act.setToolTip("运行中" if s.get("running") else "空闲")
+            act.triggered.connect(self.show_window)
 
     def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:

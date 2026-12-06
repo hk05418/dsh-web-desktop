@@ -14,6 +14,8 @@ STARTUP_TIMEOUT_MS = 60_000
 STOP_GRACE_MS = 5_000
 MAX_BACKOFF_MS = 30_000
 LOG_LINES = 5_000
+# Stop auto-restarting after this many consecutive crashes (a crash loop).
+MAX_CRASH_COUNT = 5
 
 
 class ServerState:
@@ -40,6 +42,7 @@ class ServerManager(QObject):
         self._pending_restart = False
         self._ready_seen = False
         self._backoff_ms = 0
+        self._crash_count = 0
         self._line_buffer = ""
         self._ready_info: ReadyInfo | None = None
         self._lines: deque[str] = deque(maxlen=LOG_LINES)
@@ -193,6 +196,7 @@ class ServerManager(QObject):
             self._ready_seen = True
             self._ready_info = ready
             self._backoff_ms = 0
+            self._crash_count = 0  # a successful start clears the crash streak
             self._set_state(ServerState.READY)
             self.ready.emit(ready)
 
@@ -229,9 +233,23 @@ class ServerManager(QObject):
         if not self._config.auto_restart_on_crash:
             self.failure.emit(f"服务器崩溃（{reason}）；自动重启已关闭")
             return
+        self._crash_count += 1
+        if self._crash_count > MAX_CRASH_COUNT:
+            # Crash loop: stop retrying (and cancel any pending restart) and
+            # let the user know.
+            self._restart_timer.stop()
+            self._emit_log(
+                f"!! 连续崩溃 {self._crash_count} 次，停止自动重启（请查看服务器日志，"
+                "或手动「启动」重试）"
+            )
+            self.failure.emit(
+                f"服务器连续崩溃 {self._crash_count} 次，已停止自动重启。\n"
+                f"请查看「服务器 → 服务器日志」排查，或手动「启动」重试。"
+            )
+            return
         delay = self._backoff_ms or 1_000
         self._backoff_ms = min(delay * 2, MAX_BACKOFF_MS)
-        self._emit_log(f"... auto-restart in {delay // 1_000}s")
+        self._emit_log(f"... 第 {self._crash_count} 次崩溃，{delay // 1_000}s 后自动重启")
         self._restart_timer.start(delay)
 
     def _enforce_stop(self) -> None:
