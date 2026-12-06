@@ -77,6 +77,7 @@ class TrayController(QObject):
         # do not support submenus, so a submenu's items would be unclickable.
         self._sessions_sep = self._menu.addSeparator()
         self._session_actions: list = []
+        self._session_signature: tuple = ()
         self._act_start = self._menu.addAction("启动服务器")
         self._act_start.triggered.connect(self.start_server)
         self._act_stop = self._menu.addAction("停止服务器")
@@ -132,17 +133,31 @@ class TrayController(QObject):
         Some SNI trays (e.g. CWM) do not support submenus, so a submenu's items
         would be unclickable. We insert the top sessions between the marker
         separator and the server actions instead.
+
+        IMPORTANT: only rebuild the items when the session list actually changes.
+        SNI menus are snapshot-based — recreating the QActions changes their
+        D-Bus ids, so a click on a stale id (from a snapshot taken before the
+        rebuild) matches nothing and does nothing. Keeping the actions stable
+        while the list is unchanged keeps the ids valid.
         """
+        top = sessions[:5]
+        signature = tuple(
+            (s.get("id"), s.get("title"), bool(s.get("running"))) for s in top
+        )
+        if signature == self._session_signature:
+            return  # unchanged: keep the existing actions (stable ids)
+        self._session_signature = signature
+
         # Remove the previous session actions.
         for act in self._session_actions:
             self._menu.removeAction(act)
         self._session_actions = []
 
-        if not sessions:
+        if not top:
             return
 
         # Insert the top 5 sessions (most-recent first) after the marker separator.
-        for s in sessions[:5]:
+        for s in top:
             title = s.get("title", "会话")
             label = f"● {title}" if s.get("running") else f"  {title}"
             act = QAction(label, self._menu)
