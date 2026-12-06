@@ -358,6 +358,26 @@ class MainWindow(QMainWindow):
         """Public log-window entry point (tray menu)."""
         self._open_log()
 
+    def show_and_activate(self) -> None:
+        """Show the window and bring it to the front with focus.
+
+        Robust for tiling WMs (e.g. CWM): after ``hide()`` then ``show()``, the
+        WM does not auto-focus the window, and a single ``show()+raise_()+
+        activateWindow()`` is unreliable. Show first, then delay the
+        raise/activate so the WM has time to process the map request.
+        """
+        if not self.isVisible():
+            self.showNormal()
+        self.raise_()
+        self.activateWindow()
+        # Second raise/activate after a short delay (WM may need a beat).
+        QTimer.singleShot(80, self._raise_and_activate)
+
+    def _raise_and_activate(self) -> None:
+        if self.isVisible():
+            self.raise_()
+            self.activateWindow()
+
     def request_quit(self) -> None:
         """Tray quit: make sure the window is visible, then run the quit flow."""
         if not self.isVisible():

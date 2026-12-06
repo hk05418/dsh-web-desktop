@@ -249,7 +249,7 @@ def main() -> int:
     # Console visibility when launched from a terminal (log window shows the
     # same lines; probe status is shown in the status bar, not printed).
     server.log_line.connect(lambda line: print(f"[log] {line}", flush=True))
-    tray.show_window.connect(lambda: (window.show(), window.raise_(), window.activateWindow()))
+    tray.show_window.connect(window.show_and_activate)
     tray.start_server.connect(server.start)
     tray.stop_server.connect(server.stop)
     tray.open_log.connect(window.open_log)
