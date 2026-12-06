@@ -46,7 +46,6 @@ class MainWindow(QMainWindow):
         self._config = config
         self._server = server
         self._probe = probe
-        self._confirm_hide_shown = False
         self._log_window: LogWindow | None = None
 
         self.setWindowTitle("DeepSeek Harness")
@@ -454,23 +453,10 @@ class MainWindow(QMainWindow):
             self._really_quit()
             event.accept()
             return
-        if not self._confirm_hide_shown:
-            self._confirm_hide_shown = True
-            event.ignore()
-            answer = QMessageBox.question(
-                self,
-                "dsh-desktop",
-                "关闭窗口时最小化到系统托盘？\n（正在运行的任务不会中断）\n\n"
-                "是 = 隐藏到托盘    否 = 退出应用",
-            )
-            if answer == QMessageBox.StandardButton.Yes:
-                self.hide()
-            else:
-                self._really_quit()
-                event.accept()
-        else:
-            self.hide()
-            event.ignore()
+        # Close = hide to tray (no dialog), like Slack/Discord. To quit, use the
+        # tray's "退出" menu item (one click, with a confirm if the server runs).
+        self.hide()
+        event.ignore()
 
     def _really_quit(self) -> None:
         self._clipboard_bridge.stop()
